@@ -10,7 +10,6 @@ let scrollCamera;
 let obstacleManager;
 let parallaxBackground;
 let particleSystem;
-let screenShake;
 let speedLines;
 let screenFlash;
 let ghostTrail;
@@ -24,7 +23,6 @@ let gameOver = false;
 // Game logic variables
 let lastGroundColor = -1;
 let lastBackgroundColor = -1;
-let lastMilestone = 0;
 let jumpCombo = 0;
 let comboTimer = 0;
 
@@ -113,20 +111,15 @@ function setupGame() {
   player.onLand = (x, y) => {
     particleSystem.emitLandingImpact(x, y);
     groundWave.emit(x, y + CONFIG.PLAYER_SIZE / 2, 0x00ff88);
-    screenShake.shake(5, 8); // Shake on landing
     cameraZoom.punch(-0.03); // Zoom in on landing
   };
   player.onDoubleJump = (x, y) => {
     particleSystem.emitDoubleJumpBoost(x, y);
-    screenShake.shake(3, 6); // Small shake on double jump
     cameraZoom.punch(0.02);
   };
 
   // Initialize physics
   physics = new Physics();
-
-  // Initialize screen shake (for the whole stage)
-  screenShake = new ScreenShake(app.stage);
 
   // Initialize screen flash (on top of everything)
   screenFlash = new ScreenFlash(app.screen.width, app.screen.height);
@@ -174,7 +167,7 @@ function gameLoop(delta) {
     particleSystem.update(delta.deltaTime);
     uiManager.update(delta.deltaTime);
     // Update post processing even when game over
-    postProcessing.update(delta.deltaTime, screenShake.shakeAmount);
+    postProcessing.update(delta.deltaTime, 0);
     return;
   }
 
@@ -271,9 +264,6 @@ function gameLoop(delta) {
   // Update ground waves
   groundWave.update(delta.deltaTime);
 
-  // Update screen shake
-  screenShake.update(delta.deltaTime);
-
   // Update speed lines
   speedLines.update(delta.deltaTime, scrollCamera.getSpeed());
 
@@ -285,7 +275,7 @@ function gameLoop(delta) {
   cameraZoom.update(delta.deltaTime);
   
   // Update post processing (pass shake amount for glitch effect)
-  postProcessing.update(delta.deltaTime, screenShake.shakeAmount);
+  postProcessing.update(delta.deltaTime, 0);
 
   // Update combo system
   if (comboTimer > 0) {
@@ -298,17 +288,6 @@ function gameLoop(delta) {
   // Update UI manager (for combos etc)
   uiManager.update(delta.deltaTime);
 
-  // Check for milestone celebrations
-  const currentMilestone = Math.floor(distance / CONFIG.MILESTONE_DISTANCE);
-  if (currentMilestone > lastMilestone) {
-    lastMilestone = currentMilestone;
-    // Celebration!
-    particleSystem.emitConfetti(app.screen.width / 2, app.screen.height / 2);
-    screenFlash.flash(0xffffff, 0.3, 0.1);
-    screenShake.shake(10, 15);
-    cameraZoom.punch(0.1);
-  }
-
   // Update score
   uiManager.updateScore(distance);
 }
@@ -319,7 +298,6 @@ function triggerGameOver() {
 
   // Massive explosion effect on collision
   particleSystem.emitExplosion(player.x, player.y);
-  screenShake.shake(20, 30); // Massive shake on death
   screenFlash.flash(0xff0000, 0.8, 0.05); // Red flash
   cameraZoom.punch(-0.2); // Zoom in dramatically
 
@@ -347,7 +325,6 @@ function restartGame() {
   // Reset visual systems
   parallaxBackground.reset();
   particleSystem.reset();
-  screenShake.reset();
   speedLines.reset();
   screenFlash.reset();
   ghostTrail.reset();
@@ -360,7 +337,6 @@ function restartGame() {
   }
 
   // Reset game state
-  lastMilestone = 0;
   jumpCombo = 0;
   comboTimer = 0;
 

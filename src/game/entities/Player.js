@@ -60,7 +60,7 @@ class Player {
     // Ground is at this.groundY (global) -> local Y is this.groundY - this.y
     const groundLocalY = size/2 / this.scale; // Approximate base
     const wheelY = groundLocalY - wheelRad;
-    const deckY = wheelY - 6;
+    const deckY = wheelY - wheelRad - boardH;
     
     // Draw Wheels
     const wheelOffset = boardW * 0.3;
