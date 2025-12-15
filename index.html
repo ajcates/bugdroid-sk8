@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>iRun - Infinite Runner</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      overflow: hidden;
+      background-color: #000;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <!-- Load PixiJS from CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/pixi.js@8.x/dist/pixi.min.js"></script>
+
+  <!-- Load game files in order -->
+  <script src="/src/config.js"></script>
+  <script src="/src/game/entities/Player.js"></script>
+  <script src="/src/game/entities/Ground.js"></script>
+  <script src="/src/game/entities/Obstacle.js"></script>
+  <script src="/src/game/systems/Physics.js"></script>
+  <script src="/src/game/systems/Input.js"></script>
+  <script src="/src/game/systems/ScrollCamera.js"></script>
+  <script src="/src/game/systems/ObstacleManager.js"></script>
+  <script src="/src/game/systems/ScreenShake.js"></script>
+  <script src="/src/game/systems/CameraZoom.js"></script>
+  <script src="/src/game/rendering/ParallaxBackground.js"></script>
+  <script src="/src/game/rendering/ParticleSystem.js"></script>
+  <script src="/src/game/rendering/SpeedLines.js"></script>
+  <script src="/src/game/rendering/ScreenFlash.js"></script>
+  <script src="/src/game/rendering/GhostTrail.js"></script>
+  <script src="/src/game/rendering/GroundWave.js"></script>
+  <script src="/src/game/rendering/PostProcessing.js"></script>
+  <script src="/src/game/systems/UIManager.js"></script>
+  <script src="/src/main.js"></script>
+</body>
+</html>
