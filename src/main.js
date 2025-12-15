@@ -13,7 +13,6 @@ let particleSystem;
 let screenShake;
 let speedLines;
 let screenFlash;
-let ghostTrail;
 let cameraZoom;
 let groundWave;
 let uiManager;
@@ -86,10 +85,6 @@ function setupGame() {
   // Create particle system (add to stage so particles stay in place)
   particleSystem = new ParticleSystem();
   app.stage.addChild(particleSystem.container);
-
-  // Create ghost trail (behind player)
-  ghostTrail = new GhostTrail();
-  app.stage.addChild(ghostTrail.container);
 
   // Create player (not in world container - stays at fixed position)
   const startX = CONFIG.PLAYER_X_POSITION;
@@ -252,9 +247,6 @@ function gameLoop(delta) {
   // Update player
   player.update(delta.deltaTime);
 
-  // Update ghost trail
-  ghostTrail.update(delta.deltaTime, player);
-
   // Emit trail particles when jumping
   if (!player.isGrounded && Math.random() < 0.3) {
     particleSystem.emitTrail(player.x, player.y + CONFIG.PLAYER_SIZE / 2);
@@ -350,7 +342,6 @@ function restartGame() {
   screenShake.reset();
   speedLines.reset();
   screenFlash.reset();
-  ghostTrail.reset();
   groundWave.reset();
   cameraZoom.reset();
   
