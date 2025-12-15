@@ -24,8 +24,6 @@ let gameOver = false;
 let lastGroundColor = -1;
 let lastBackgroundColor = -1;
 let lastMilestone = 0;
-let jumpCombo = 0;
-let comboTimer = 0;
 
 // Initialize PixiJS Application
 const app = new Application();
@@ -95,15 +93,6 @@ function setupGame() {
   // Set up particle effect callbacks
   player.onJump = (x, y) => {
     particleSystem.emitJumpDust(x, y);
-    // Increment combo
-    jumpCombo++;
-    comboTimer = 120; // 2 seconds to keep combo going
-    if (jumpCombo >= 3) {
-      // Show combo effect
-      particleSystem.emitCombo(x, y, Math.min(jumpCombo - 2, 5));
-      uiManager.showCombo(jumpCombo);
-      cameraZoom.punch(0.05);
-    }
   };
   player.onLand = (x, y) => {
     particleSystem.emitLandingImpact(x, y);
@@ -278,16 +267,8 @@ function gameLoop(delta) {
   
   // Update post processing (pass shake amount for glitch effect)
   postProcessing.update(delta.deltaTime, screenShake.shakeAmount);
-
-  // Update combo system
-  if (comboTimer > 0) {
-    comboTimer -= delta.deltaTime;
-    if (comboTimer <= 0) {
-      jumpCombo = 0;
-    }
-  }
   
-  // Update UI manager (for combos etc)
+  // Update UI manager
   uiManager.update(delta.deltaTime);
 
   // Check for milestone celebrations
@@ -352,8 +333,6 @@ function restartGame() {
 
   // Reset game state
   lastMilestone = 0;
-  jumpCombo = 0;
-  comboTimer = 0;
 
   // Reset color tracking and force redraw
   lastGroundColor = -1;
