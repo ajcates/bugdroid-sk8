@@ -8,12 +8,8 @@ class UIManager {
     this.startText = null;
     this.scoreText = null;
     this.highScoreText = null;
-    this.comboText = null;
     this.gameOverText = null;
     this.restartText = null;
-    
-    this.comboTextTimer = 0;
-    this.jumpCombo = 0;
     
     // Create UI elements
     this.createUI();
@@ -86,28 +82,6 @@ class UIManager {
     this.highScoreText.y = 20;
     this.container.addChild(this.highScoreText);
 
-    // Combo text
-    this.comboText = new Text({
-      text: 'COMBO x3!',
-      style: {
-        fontFamily: 'Arial',
-        fontSize: 40,
-        fontWeight: 'bold',
-        fill: 0xffff00,
-        stroke: { color: 0x000000, width: 4 },
-        align: 'center',
-        dropShadow: true,
-        dropShadowColor: '#000000',
-        dropShadowBlur: 4,
-        dropShadowDistance: 4,
-      }
-    });
-    this.comboText.anchor.set(0.5);
-    this.comboText.x = width / 2;
-    this.comboText.y = 150;
-    this.comboText.visible = false;
-    this.container.addChild(this.comboText);
-
     // Game over text
     this.gameOverText = new Text({
       text: 'GAME OVER',
@@ -154,7 +128,6 @@ class UIManager {
   showStart() {
     this.startText.visible = true;
     this.scoreText.visible = false;
-    this.comboText.visible = false;
     this.gameOverText.visible = false;
     this.restartText.visible = false;
     
@@ -198,7 +171,6 @@ class UIManager {
     this.gameOverText.visible = true;
     this.restartText.visible = true;
     this.scoreText.visible = false;
-    this.comboText.visible = false;
     
     const isNewRecord = this.saveHighScore(score);
     if (isNewRecord) {
@@ -208,13 +180,6 @@ class UIManager {
       this.restartText.text = "Tap to Restart";
       this.restartText.style.fill = 0xffffff;
     }
-  }
-
-  showCombo(combo) {
-    this.jumpCombo = combo;
-    this.comboTextTimer = 60; // 1 second (at 60fps)
-    this.comboText.text = `COMBO x${combo}!`;
-    this.comboText.visible = true;
   }
 
   update(delta) {
@@ -227,20 +192,6 @@ class UIManager {
     if (this.restartText.visible) {
       this.restartText.alpha = 0.5 + Math.sin(Date.now() / 500) * 0.5;
     }
-
-    // Update combo text
-    if (this.comboTextTimer > 0) {
-      this.comboTextTimer -= delta;
-      
-      // Animate combo text
-      this.comboText.alpha = Math.min(1, this.comboTextTimer / 20);
-      const scale = 1.0 + Math.sin(Date.now() / 50) * 0.1;
-      this.comboText.scale.set(scale);
-      
-      if (this.comboTextTimer <= 0) {
-        this.comboText.visible = false;
-      }
-    }
   }
 
   resize(width, height) {
@@ -250,9 +201,6 @@ class UIManager {
     }
     if (this.highScoreText) {
       this.highScoreText.x = width - 20;
-    }
-    if (this.comboText) {
-      this.comboText.x = width / 2;
     }
     if (this.gameOverText) {
       this.gameOverText.x = width / 2;

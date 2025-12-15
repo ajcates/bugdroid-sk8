@@ -278,23 +278,6 @@ class ParticleSystem {
     });
   }
 
-  // Combo effect
-  emitCombo(x, y, comboLevel) {
-    const count = 10 + comboLevel * 5;
-    const colors = [0x00ffff, 0xff00ff, 0xffff00];
-    const color = colors[Math.min(comboLevel - 1, colors.length - 1)];
-
-    this.emit(x, y, count, {
-      velocityXMin: -8,
-      velocityXMax: 8,
-      velocityYMin: -10,
-      velocityYMax: -5,
-      life: 30,
-      size: 6,
-      color: color,
-    });
-  }
-
   update(delta) {
     // Update all particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
