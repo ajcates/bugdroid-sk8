@@ -17,7 +17,17 @@ class Player {
     this.state = 'idle'; // idle, running, jumping, falling
     this.animationTimer = 0;
     this.rotation = 0;
-    
+
+    // Ramp & Trick State
+    this.onRamp = false;
+    this.rampProgress = 0;
+    this.atRampEdge = false;
+    this.rampBoostActive = false;
+    this.rampBoostTimer = 0;
+    this.doingTrick = false;
+    this.trickRotation = 0;
+    this.trickTimer = 0;
+
     // Configuration
     this.scale = 0.96; // 20% bigger than original 0.8
     this.baseY = y; // Reference for "ground" if needed, but physics handles Y
@@ -46,6 +56,28 @@ class Player {
   update(delta) {
     this.animationTimer += delta;
 
+    // Update ramp boost timer
+    if (this.rampBoostActive) {
+      this.rampBoostTimer -= 1; // Decrement by 1 frame (not delta, to be consistent)
+      if (this.rampBoostTimer <= 0) {
+        this.rampBoostActive = false;
+        this.rampBoostTimer = 0;
+      }
+    }
+
+    // Update trick animation
+    if (this.doingTrick) {
+      this.trickTimer += delta;
+      this.trickRotation += 0.25 * delta; // Faster spin speed for impressive trick
+
+      // End trick after one full rotation
+      if (this.trickRotation >= Math.PI * 2) {
+        this.doingTrick = false;
+        this.trickRotation = 0;
+        this.trickTimer = 0;
+      }
+    }
+
     // State Logic
     if (!this.isGrounded) {
       if (this.velocityY < 0) this.state = 'jumping';
@@ -55,7 +87,13 @@ class Player {
     }
 
     // Rotation Logic
-    if (this.state === 'jumping') {
+    if (this.doingTrick) {
+      // Full 360 spin during trick
+      this.rotation = this.trickRotation;
+    } else if (this.onRamp && this.isGrounded) {
+      // Tilt with ramp slope (ramp goes from 0 to -60 degrees)
+      this.rotation = -this.rampProgress * 0.5; // Gradual tilt up the ramp
+    } else if (this.state === 'jumping') {
       this.rotation = -0.2;
     } else if (this.state === 'falling') {
       this.rotation = 0.1;
@@ -303,13 +341,35 @@ class Player {
     this.mascotGraphics.fill(color);
   }
 
-  jump(force) {
+  jump(force, fromRampEdge = false) {
     this.velocityY = force;
     const wasDoubleJump = this.jumpCount > 0;
     this.jumpCount++;
 
-    if (wasDoubleJump && this.onDoubleJump) {
+    // Apply ramp boost if jumping from ramp edge
+    if (fromRampEdge && !wasDoubleJump) {
+      this.velocityY *= 1.4; // 40% extra air (increased for more time)
+      this.rampBoostActive = true;
+      this.rampBoostTimer = 60; // Boost lasts 60 frames (1 second at 60fps) - plenty of time!
+      if (this.onRampBoost) {
+        this.onRampBoost(this.x, this.y);
+      }
+    }
 
+    // Start trick if double jumping during ramp boost OR just after launching from ramp
+    if (wasDoubleJump && (this.rampBoostActive || this.rampBoostTimer > 0)) {
+      this.doingTrick = true;
+      this.trickRotation = 0;
+      this.trickTimer = 0;
+      // Keep boost active during trick
+      this.rampBoostActive = true;
+      this.rampBoostTimer = Math.max(this.rampBoostTimer, 30); // Ensure boost lasts through trick
+      if (this.onTrick) {
+        this.onTrick(this.x, this.y);
+      }
+    }
+
+    if (wasDoubleJump && this.onDoubleJump) {
       this.onDoubleJump(this.x, this.y + CONFIG.PLAYER_SIZE / 2);
     } else if (this.onJump) {
       this.onJump(this.x, this.y + CONFIG.PLAYER_SIZE / 2);
@@ -324,15 +384,28 @@ class Player {
   land() {
     const wasAirborne = !this.isGrounded;
     const isHardLanding = this.velocityY > 2.0;
+    const wasTrick = this.doingTrick;
 
     this.isGrounded = true;
     this.jumpCount = 0;
     this.velocityY = 0;
     this.rotation = 0;
 
+    // End trick on landing
+    if (wasTrick) {
+      this.doingTrick = false;
+      this.trickRotation = 0;
+      this.trickTimer = 0;
+    }
+
     if (wasAirborne && isHardLanding && this.onLand) {
       this.onLand(this.x, this.y + CONFIG.PLAYER_SIZE / 2);
     }
+  }
+
+  setRampState(onRamp, rampProgress = 0) {
+    this.onRamp = onRamp;
+    this.rampProgress = rampProgress;
   }
 
   setPosition(x, y) {

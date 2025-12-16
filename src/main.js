@@ -8,6 +8,7 @@ let physics;
 let input;
 let scrollCamera;
 let obstacleManager;
+let rampManager;
 let parallaxBackground;
 let particleSystem;
 let speedLines;
@@ -70,6 +71,12 @@ function setupGame() {
   // Create obstacle manager
   obstacleManager = new ObstacleManager(scrollCamera.getContainer(), ground.getTopY());
 
+  // Create ramp manager
+  rampManager = new RampManager(scrollCamera.getContainer(), ground.getTopY());
+
+  // Link obstacle manager with ramp manager to avoid conflicts
+  obstacleManager.setRampManager(rampManager);
+
   // Create speed lines (behind player)
   speedLines = new SpeedLines(app.screen.width, app.screen.height);
   app.stage.addChild(speedLines.container);
@@ -100,6 +107,18 @@ function setupGame() {
   player.onDoubleJump = (x, y) => {
     particleSystem.emitDoubleJumpBoost(x, y);
     cameraZoom.punch(0.02);
+  };
+  player.onRampBoost = (x, y) => {
+    // Extra particles and effects for ramp boost
+    particleSystem.emitDoubleJumpBoost(x, y);
+    screenFlash.flash(0xFFD700, 0.3, 0.1); // Gold flash
+    cameraZoom.punch(0.04);
+  };
+  player.onTrick = (x, y) => {
+    // Particle burst for trick
+    particleSystem.emitExplosion(x, y);
+    screenFlash.flash(0x00FFFF, 0.5, 0.15); // Cyan flash
+    cameraZoom.punch(0.05);
   };
 
   // Initialize physics
@@ -141,7 +160,10 @@ function handleInput() {
   if (player.canJump()) {
     // Determine jump force based on jump count
     const force = player.jumpCount === 0 ? CONFIG.JUMP_FORCE : CONFIG.DOUBLE_JUMP_FORCE;
-    player.jump(force);
+
+    // Check if at ramp edge (stored during ramp collision check)
+    const atRampEdge = player.atRampEdge || false;
+    player.jump(force, atRampEdge);
   }
 }
 
@@ -189,13 +211,50 @@ function gameLoop(delta) {
   // Update obstacles
   obstacleManager.update(delta.deltaTime, scrollCamera.getContainer().x, scrollCamera.getSpeed());
 
+  // Update ramps
+  rampManager.update(delta.deltaTime, scrollCamera.getContainer().x, scrollCamera.getSpeed());
+
   // Apply physics to player
   physics.applyGravity(player, delta.deltaTime);
   physics.updatePosition(player, delta.deltaTime);
 
-  // Check ground collision
   const groundY = ground.getTopY();
-  physics.checkGroundCollision(player, groundY);
+
+  // Check ramp collisions FIRST (before ground)
+  let onAnyRamp = false;
+  player.atRampEdge = false;
+  const ramps = rampManager.getActiveRamps();
+  const cameraX = scrollCamera.getContainer().x;
+
+  for (let ramp of ramps) {
+    const rampCheck = physics.checkRampCollision(player, ramp, groundY, cameraX);
+    if (rampCheck.onRamp) {
+      onAnyRamp = true;
+      player.setRampState(true, rampCheck.rampProgress);
+      player.atRampEdge = rampCheck.atEdge;
+
+      // Position player on ramp surface and set grounded
+      const playerBounds = player.getBounds();
+      if (playerBounds.bottom >= rampCheck.rampY) {
+        player.y = rampCheck.rampY - CONFIG.PLAYER_SIZE / 2;
+        if (!player.isGrounded) {
+          player.land();
+        } else {
+          player.isGrounded = true;
+          player.jumpCount = 0;
+          player.velocityY = 0;
+        }
+      }
+      break;
+    }
+  }
+
+  // Only check ground collision if NOT on a ramp
+  if (!onAnyRamp) {
+    player.setRampState(false, 0);
+    player.atRampEdge = false;
+    physics.checkGroundCollision(player, groundY);
+  }
 
   // Check obstacle collisions and near misses
   const obstacles = obstacleManager.getActiveObstacles();
@@ -293,6 +352,7 @@ function restartGame() {
   // Reset camera and obstacles
   scrollCamera.reset();
   obstacleManager.reset();
+  rampManager.reset();
 
   // Reset visual systems
   parallaxBackground.reset();

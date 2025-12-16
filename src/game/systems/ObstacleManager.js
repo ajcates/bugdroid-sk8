@@ -8,9 +8,14 @@ class ObstacleManager {
     this.pool = [];
     this.nextSpawnX = CONFIG.OBSTACLE_SPAWN_X;
     this.poolSize = 20;
+    this.rampManager = null; // Will be set after RampManager is created
 
     // Initialize object pool
     this.initPool();
+  }
+
+  setRampManager(rampManager) {
+    this.rampManager = rampManager;
   }
 
   initPool() {
@@ -41,6 +46,13 @@ class ObstacleManager {
 
     // Check if it's time to spawn
     if (spawnX < this.nextSpawnX) {
+      return;
+    }
+
+    // Check if this position conflicts with any ramps
+    if (this.rampManager && !this.rampManager.isPositionClearOfRamps(spawnX, 300)) {
+      // Skip this spawn position and try again later
+      this.nextSpawnX = spawnX + 100;
       return;
     }
 
