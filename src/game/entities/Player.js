@@ -19,7 +19,7 @@ class Player {
     this.rotation = 0;
     
     // Configuration
-    this.scale = 0.8;
+    this.scale = 0.96; // 20% bigger than original 0.8
     this.baseY = y; // Reference for "ground" if needed, but physics handles Y
     this.groundY = y + CONFIG.PLAYER_SIZE / 2; // For initial setup
 
@@ -192,7 +192,7 @@ class Player {
     const headRadius = bodyWidth / 2;
     const limbWidth = 2 * u;
     const limbHeight = 4.5 * u;
-    const neckGap = 1.2 * u; // Visible gap beneath head
+    const neckGap = 0.8 * u; // Visible gap beneath head (2/3rds of original 1.2)
     const eyeRadius = 0.4 * u;
     const antennaLength = 2.5 * u;
 
@@ -203,7 +203,28 @@ class Player {
     const legTopY = feetY - limbHeight;
     const bodyBottomY = legTopY + legOverlap; // Body starts lower than leg top
     const bodyTopY = bodyBottomY - bodyHeight;
-    const headBaseY = bodyTopY - neckGap; // Head separated from body by neckGap
+
+    // Head movement for realistic skateboarding
+    let headOffsetY = 0;
+    let headOffsetX = 0;
+
+    if (this.isGrounded) {
+      // Subtle head bob when running
+      headOffsetY = Math.sin(this.animationTimer * 0.2) * 0.5;
+    } else {
+      // Head movement based on velocity
+      if (this.velocityY < 0) {
+        // Jumping up - head tilts back slightly
+        headOffsetY = -1;
+        headOffsetX = -0.5;
+      } else if (this.velocityY > 0) {
+        // Falling down - head tilts forward slightly
+        headOffsetY = 0.5;
+        headOffsetX = 0.5;
+      }
+    }
+
+    const headBaseY = bodyTopY - neckGap + headOffsetY; // Head separated from body by neckGap with movement
 
     // -- LEGS --
     const legXOffset = bodyWidth / 4;
@@ -235,9 +256,9 @@ class Player {
     this.mascotGraphics.lineTo(-bodyWidth/2, bodyTopY);
     this.mascotGraphics.fill(color);
 
-    // -- HEAD --
-    this.mascotGraphics.arc(0, headBaseY, headRadius, Math.PI, 0);
-    this.mascotGraphics.lineTo(-headRadius, headBaseY);
+    // -- HEAD -- (with movement offset)
+    this.mascotGraphics.arc(headOffsetX, headBaseY, headRadius, Math.PI, 0);
+    this.mascotGraphics.lineTo(-headRadius + headOffsetX, headBaseY);
     this.mascotGraphics.fill(color);
 
     // -- EYES --
@@ -245,11 +266,11 @@ class Player {
     const eyeX = headRadius * 0.45;
 
     // Left Eye
-    this.mascotGraphics.circle(-eyeX, eyeY, eyeRadius);
+    this.mascotGraphics.circle(-eyeX + headOffsetX, eyeY, eyeRadius);
     this.mascotGraphics.fill(0xFFFFFF);
 
     // Right Eye
-    this.mascotGraphics.circle(eyeX, eyeY, eyeRadius);
+    this.mascotGraphics.circle(eyeX + headOffsetX, eyeY, eyeRadius);
     this.mascotGraphics.fill(0xFFFFFF);
 
     // -- ANTENNAS --
@@ -257,14 +278,14 @@ class Player {
     const antBaseX = headRadius * 0.4;
     const antAngle = 30 * (Math.PI / 180);
 
-    this.mascotGraphics.moveTo(-antBaseX, antBaseY);
+    this.mascotGraphics.moveTo(-antBaseX + headOffsetX, antBaseY);
     this.mascotGraphics.lineTo(
-        -antBaseX - Math.sin(antAngle) * antennaLength,
+        -antBaseX - Math.sin(antAngle) * antennaLength + headOffsetX,
         antBaseY - Math.cos(antAngle) * antennaLength
     );
-    this.mascotGraphics.moveTo(antBaseX, antBaseY);
+    this.mascotGraphics.moveTo(antBaseX + headOffsetX, antBaseY);
     this.mascotGraphics.lineTo(
-        antBaseX + Math.sin(antAngle) * antennaLength,
+        antBaseX + Math.sin(antAngle) * antennaLength + headOffsetX,
         antBaseY - Math.cos(antAngle) * antennaLength
     );
     this.mascotGraphics.stroke({ width: 0.6 * u, color: color, cap: 'round' });
