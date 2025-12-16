@@ -12,7 +12,6 @@ let parallaxBackground;
 let particleSystem;
 let speedLines;
 let screenFlash;
-let ghostTrail;
 let cameraZoom;
 let groundWave;
 let uiManager;
@@ -23,8 +22,6 @@ let gameOver = false;
 // Game logic variables
 let lastGroundColor = -1;
 let lastBackgroundColor = -1;
-let jumpCombo = 0;
-let comboTimer = 0;
 
 // Initialize PixiJS Application
 const app = new Application();
@@ -85,10 +82,6 @@ function setupGame() {
   particleSystem = new ParticleSystem();
   app.stage.addChild(particleSystem.container);
 
-  // Create ghost trail (behind player)
-  ghostTrail = new GhostTrail();
-  app.stage.addChild(ghostTrail.container);
-
   // Create player (not in world container - stays at fixed position)
   const startX = CONFIG.PLAYER_X_POSITION;
   const startY = ground.getTopY() - CONFIG.PLAYER_SIZE / 2;
@@ -98,15 +91,6 @@ function setupGame() {
   // Set up particle effect callbacks
   player.onJump = (x, y) => {
     particleSystem.emitJumpDust(x, y);
-    // Increment combo
-    jumpCombo++;
-    comboTimer = 120; // 2 seconds to keep combo going
-    if (jumpCombo >= 3) {
-      // Show combo effect
-      particleSystem.emitCombo(x, y, Math.min(jumpCombo - 2, 5));
-      uiManager.showCombo(jumpCombo);
-      cameraZoom.punch(0.05);
-    }
   };
   player.onLand = (x, y) => {
     particleSystem.emitLandingImpact(x, y);
@@ -245,9 +229,6 @@ function gameLoop(delta) {
   // Update player
   player.update(delta.deltaTime);
 
-  // Update ghost trail
-  ghostTrail.update(delta.deltaTime, player);
-
   // Emit trail particles when jumping
   if (!player.isGrounded && Math.random() < 0.3) {
     particleSystem.emitTrail(player.x, player.y + CONFIG.PLAYER_SIZE / 2);
@@ -275,17 +256,8 @@ function gameLoop(delta) {
   cameraZoom.update(delta.deltaTime);
   
   // Update post processing (pass shake amount for glitch effect)
-  postProcessing.update(delta.deltaTime, 0);
-
-  // Update combo system
-  if (comboTimer > 0) {
-    comboTimer -= delta.deltaTime;
-    if (comboTimer <= 0) {
-      jumpCombo = 0;
-    }
-  }
   
-  // Update UI manager (for combos etc)
+  // Update UI manager
   uiManager.update(delta.deltaTime);
 
   // Update score
@@ -327,18 +299,12 @@ function restartGame() {
   particleSystem.reset();
   speedLines.reset();
   screenFlash.reset();
-  ghostTrail.reset();
   groundWave.reset();
   cameraZoom.reset();
   
-  // Post processing doesn't strictly need reset but we can ensure shake is 0
-  if (postProcessing && postProcessing.rgbFilter && postProcessing.rgbFilter.resources) {
-    postProcessing.rgbFilter.resources.uUniforms.uShake = 0;
-  }
+  // Post processing reset (no-op with simplified version)
 
   // Reset game state
-  jumpCombo = 0;
-  comboTimer = 0;
 
   // Reset color tracking and force redraw
   lastGroundColor = -1;

@@ -43,12 +43,16 @@ class Ground {
     const outline = 0x8E918F; // Outline variant
     const primary = 0x98F8A7; // Primary (Light Green)
     
+    // Calculate draw width with buffer for zoom
+    const zoomBuffer = this.screenWidth * 0.5; // 50% extra width to handle zoom out
+    const drawWidth = this.screenWidth + zoomBuffer;
+
     // 1. Draw "Cliff" (Side Face) - Dark surface
-    this.graphics.rect(0, horizonY, this.screenWidth, this.screenHeight - horizonY);
+    this.graphics.rect(0, horizonY, drawWidth, this.screenHeight - horizonY);
     this.graphics.fill(surface);
     
     // 2. Draw "Path" (Top Surface) - Slightly lighter surface
-    this.graphics.rect(0, pathTopY, this.screenWidth, pathHeight);
+    this.graphics.rect(0, pathTopY, drawWidth, pathHeight);
     this.graphics.fill(surfaceContainer);
     
     // 3. Draw Grid on Path
@@ -60,11 +64,16 @@ class Ground {
     const offsetX = this.cameraX % spacing; 
     
     // Vertical Lines
-    for (let i = 0; i < this.screenWidth / spacing + 2; i++) {
+    // Draw enough lines to cover the extended width
+    const numLines = Math.ceil(drawWidth / spacing) + 2;
+
+    for (let i = 0; i < numLines; i++) {
         let x = i * spacing + offsetX;
         
-        if (x < 0) x += this.screenWidth + spacing; 
-        if (x > this.screenWidth) x -= this.screenWidth + spacing;
+        // Wrap around logic needs to account for extended width
+        const totalWidth = numLines * spacing;
+        while (x < 0) x += totalWidth;
+        while (x > drawWidth) x -= totalWidth;
         
         this.graphics.moveTo(x, pathTopY);
         this.graphics.lineTo(x, horizonY);
@@ -78,18 +87,18 @@ class Ground {
     // Horizontal Lines (Perspective)
     // Path Top Edge
     this.graphics.moveTo(0, pathTopY);
-    this.graphics.lineTo(this.screenWidth, pathTopY);
+    this.graphics.lineTo(drawWidth, pathTopY);
     this.graphics.stroke({ width: 1, color: gridColor, alpha: alpha });
     
     // Horizon Line (Key divider)
     this.graphics.moveTo(0, horizonY);
-    this.graphics.lineTo(this.screenWidth, horizonY);
+    this.graphics.lineTo(drawWidth, horizonY);
     this.graphics.stroke({ width: 2, color: gridHighlight, alpha: 0.6 }); // Accent color line
     
     // Intermediate lines
     const midPath = pathTopY + pathHeight / 2;
     this.graphics.moveTo(0, midPath);
-    this.graphics.lineTo(this.screenWidth, midPath);
+    this.graphics.lineTo(drawWidth, midPath);
     this.graphics.stroke({ width: 1, color: gridColor, alpha: alpha });
   }
 

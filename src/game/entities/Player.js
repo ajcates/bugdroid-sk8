@@ -1,203 +1,285 @@
 // Player entity class (Android Mascot - Geometric Reconstruction)
+// "From Scratch" Implementation for cleaner architecture and visuals
 
 class Player {
   constructor(x, y) {
-    const { Graphics } = PIXI;
-
+    // 1. Setup Container
     this.container = new PIXI.Container();
-
-    // Layers
-    this.shadowGraphics = new Graphics();
-    this.container.addChild(this.shadowGraphics);
-
-    this.boardGraphics = new Graphics();
-    this.container.addChild(this.boardGraphics);
-
-    this.mascotGraphics = new Graphics();
-    this.container.addChild(this.mascotGraphics);
-
-    // Position
     this.x = x;
     this.y = y;
-    this.groundY = y + CONFIG.PLAYER_SIZE / 2; 
     this.container.x = x;
     this.container.y = y;
 
-    // Physics
-    this.velocityX = 0;
+    // 2. Physics & State
     this.velocityY = 0;
     this.isGrounded = false;
     this.jumpCount = 0;
-
-    // Animation
-    this.state = 'idle';
+    this.state = 'idle'; // idle, running, jumping, falling
     this.animationTimer = 0;
     this.rotation = 0;
     
-    // Config
-    this.scale = 0.8; 
+    // Configuration
+    this.scale = 0.8;
+    this.baseY = y; // Reference for "ground" if needed, but physics handles Y
+    this.groundY = y + CONFIG.PLAYER_SIZE / 2; // For initial setup
 
-    // Draw static elements once if possible, but we redraw for animation
+    // This local reference to global groundY is used for shadow calculations
+    // We assume the ground is flat at this global Y
+    this.globalGroundY = this.groundY;
+
+    // 3. Create Graphics Objects
+    const { Graphics } = PIXI;
+
+    this.shadowGraphics = new Graphics();
+    this.boardGraphics = new Graphics();
+    this.mascotGraphics = new Graphics();
+
+    // Shadow is attached to the player container, but we offset it manually
+    this.container.addChild(this.shadowGraphics);
+    this.container.addChild(this.boardGraphics);
+    this.container.addChild(this.mascotGraphics);
+
+    // Initial Draw
+    this.draw();
+  }
+
+  update(delta) {
+    this.animationTimer += delta;
+
+    // State Logic
+    if (!this.isGrounded) {
+      if (this.velocityY < 0) this.state = 'jumping';
+      else this.state = 'falling';
+    } else {
+      this.state = 'running';
+    }
+
+    // Rotation Logic
+    if (this.state === 'jumping') {
+      this.rotation = -0.2;
+    } else if (this.state === 'falling') {
+      this.rotation = 0.1;
+    } else {
+      this.rotation = this.rotation * 0.8;
+    }
+    this.container.rotation = this.rotation;
+
+    // Sync position
+    this.container.x = this.x;
+    this.container.y = this.y;
+
+    // Redraw
     this.draw();
   }
 
   draw() {
+    const { Graphics } = PIXI;
     const rawSize = CONFIG.PLAYER_SIZE;
     const size = rawSize * this.scale;
-    const color = 0x3DDC84; // Solid Android Green
+    const color = 0x3DDC84; // Android Green
 
     this.shadowGraphics.clear();
     this.boardGraphics.clear();
     this.mascotGraphics.clear();
 
-    // --- 1. SKATEBOARD ---
-    // Specs
+    // --- MEASUREMENTS ---
+    const u = size / 10;
     const boardW = size * 2.5;
-    const boardH = 6;
+    const boardH = 5;
     const wheelRad = 5;
-    
+
     // Positioning
-    // Ground is at this.groundY (global) -> local Y is this.groundY - this.y
-    const groundLocalY = size/2 / this.scale; // Approximate base
-    const wheelY = groundLocalY - wheelRad;
-    const deckY = wheelY - wheelRad - boardH;
-    
-    // Draw Wheels
-    const wheelOffset = boardW * 0.3;
+    // Physics bounds bottom is roughly +20 (CONFIG.PLAYER_SIZE/2)
+    // We want wheels to touch the ground.
+    const physicsBottomY = 20;
+    const wheelY = physicsBottomY - wheelRad; // Wheels at Y=15 (center)
+    const truckH = 3;
+    // Position trucks so their bottom sits on wheel top
+    const truckY = wheelY - wheelRad - truckH; // Truck top at Y=7, bottom at Y=10 (wheel top)
+    const deckY = truckY; // Deck bottom sits on truck top
+
+    // --- 1. SHADOW (Dynamic) ---
+    const relativeGroundY = this.globalGroundY - this.y;
+    const height = Math.max(0, relativeGroundY - physicsBottomY);
+    const shadowScale = 1 / (1 + height * 0.005);
+    const shadowAlpha = 0.5 * shadowScale;
+
+    this.shadowGraphics.ellipse(0, relativeGroundY, boardW * 0.6 * shadowScale, 6 * shadowScale);
+    this.shadowGraphics.fill({ color: 0x000000, alpha: shadowAlpha });
+
+    // --- 2. SKATEBOARD (Enhanced with Tail and Nose) ---
+    const wheelOffset = boardW * 0.28; // Slightly closer together
+    const wheelColor = 0xD5E8CF;
+
+    // Trucks (Axles) - Draw FIRST (under wheels), half as wide
+    const truckW = boardW * 0.2; // Half the previous width
+    this.boardGraphics.roundRect(-truckW/2 - wheelOffset, truckY, truckW, truckH, 1);
+    this.boardGraphics.roundRect(-truckW/2 + wheelOffset, truckY, truckW, truckH, 1);
+    this.boardGraphics.fill(0xAAAAAA); // Silver
+
+    // Draw Wheels (on top of trucks)
     this.boardGraphics.circle(-wheelOffset, wheelY, wheelRad);
     this.boardGraphics.circle(wheelOffset, wheelY, wheelRad);
-    this.boardGraphics.fill(0xD5E8CF);
-    
-    // Wheel Spokes
+    this.boardGraphics.fill(wheelColor);
+
+    // Rims/Hubs
+    this.boardGraphics.circle(-wheelOffset, wheelY, wheelRad * 0.4);
+    this.boardGraphics.circle(wheelOffset, wheelY, wheelRad * 0.4);
+    this.boardGraphics.fill(0x555555);
+
+    // Spokes (Spinning)
     if (this.isGrounded) {
-        const spin = (this.animationTimer * 0.2) % (Math.PI * 2);
-        this.boardGraphics.circle(-wheelOffset + Math.cos(spin)*2, wheelY + Math.sin(spin)*2, 1.5);
-        this.boardGraphics.circle(wheelOffset + Math.cos(spin)*2, wheelY + Math.sin(spin)*2, 1.5);
-        this.boardGraphics.fill(0x101E10);
+       const spin = (this.animationTimer * 0.3) % (Math.PI * 2);
+       this.boardGraphics.circle(-wheelOffset + Math.cos(spin)*2, wheelY + Math.sin(spin)*2, 1.5);
+       this.boardGraphics.circle(wheelOffset + Math.cos(spin)*2, wheelY + Math.sin(spin)*2, 1.5);
+       this.boardGraphics.fill(0xFFFFFF);
     }
 
-    // Draw Deck
-    this.boardGraphics.roundRect(-boardW/2, deckY, boardW, boardH, 3);
+    // Deck with Tail and Nose
+    const noseLength = boardW * 0.15; // Length of nose curve
+    const tailLength = boardW * 0.15; // Length of tail curve
+    const kickHeight = 8; // How high the tail/nose kick up
+    const deckMainW = boardW - noseLength - tailLength; // Middle flat part
+
+    // Draw deck as a path with curves (kicks UP, not down)
+    this.boardGraphics.moveTo(-boardW/2, deckY - kickHeight); // Start at tail tip (UP)
+
+    // Tail curve (back) - curves down to flat deck
+    this.boardGraphics.quadraticCurveTo(
+      -boardW/2 + tailLength * 0.5, deckY, // Control point
+      -boardW/2 + tailLength, deckY // End at flat deck
+    );
+
+    // Flat middle section (bottom)
+    this.boardGraphics.lineTo(boardW/2 - noseLength, deckY);
+
+    // Nose curve (front) - curves up from flat deck
+    this.boardGraphics.quadraticCurveTo(
+      boardW/2 - noseLength * 0.5, deckY, // Control point
+      boardW/2, deckY - kickHeight // End at nose tip (UP)
+    );
+
+    // Top edge - nose
+    this.boardGraphics.lineTo(boardW/2, deckY - kickHeight - boardH);
+    this.boardGraphics.quadraticCurveTo(
+      boardW/2 - noseLength * 0.5, deckY - boardH,
+      boardW/2 - noseLength, deckY - boardH
+    );
+
+    // Top edge - flat middle
+    this.boardGraphics.lineTo(-boardW/2 + tailLength, deckY - boardH);
+
+    // Top edge - tail
+    this.boardGraphics.quadraticCurveTo(
+      -boardW/2 + tailLength * 0.5, deckY - boardH,
+      -boardW/2, deckY - kickHeight - boardH
+    );
+
+    this.boardGraphics.closePath();
     this.boardGraphics.fill(0x2B2D30);
-    
-    // Shadow
-    this.shadowGraphics.ellipse(0, groundLocalY, boardW * 0.6, 6);
-    this.shadowGraphics.fill({ color: 0x000000, alpha: 0.3 });
 
+    // Grip Tape on top (simplified - just a stripe)
+    this.boardGraphics.moveTo(-boardW/2 + tailLength, deckY - boardH);
+    this.boardGraphics.lineTo(boardW/2 - noseLength, deckY - boardH);
+    this.boardGraphics.stroke({ width: 2, color: 0x111111 });
 
-    // --- 2. ANDROID MASCOT ---
-    // Geometric Construction
-    const u = size / 8; 
-    const bodyW = 10 * u;
-    const bodyRad = bodyW / 2; // 5u
-    const bodyH = 9 * u;
-    const gap = 0.5 * u;
-    const legW = 2 * u;
-    const legH = 3 * u;
-    const armW = 2 * u;
-    const armH = 7 * u;
+    // --- 3. ANDROID MASCOT (Seam Fix) ---
+    const bob = this.isGrounded ? Math.sin(this.animationTimer * 0.2) * 2 : 0;
     
-    // Animation Bob
-    const bob = Math.sin(this.animationTimer * 0.15) * 2;
-    const yOffset = this.isGrounded ? bob : -5;
-    
-    const footY = deckY;
-    const legTopY = footY - legH + yOffset;
-    const bodyBottomY = legTopY;
-    const bodyTopY = bodyBottomY - bodyH;
-    const headBaseY = bodyTopY - gap;
-    
-    // LEGS
-    const legXOffset = bodyRad * 0.5; // Centers of legs
-    
+    // Dimensions
+    const bodyWidth = 8 * u;
+    const bodyHeight = 7 * u;
+    const headRadius = bodyWidth / 2;
+    const limbWidth = 2 * u;
+    const limbHeight = 4.5 * u;
+    const neckGap = 1.2 * u; // Visible gap beneath head
+    const eyeRadius = 0.4 * u;
+    const antennaLength = 2.5 * u;
+
+    // Anchor - mascot stands on TOP of deck
+    const feetY = deckY - boardH + bob;
+    // Overlap Fix: Move leg top UP slightly (decrease Y)
+    const legOverlap = 2 * u; // Significant overlap into body
+    const legTopY = feetY - limbHeight;
+    const bodyBottomY = legTopY + legOverlap; // Body starts lower than leg top
+    const bodyTopY = bodyBottomY - bodyHeight;
+    const headBaseY = bodyTopY - neckGap; // Head separated from body by neckGap
+
+    // -- LEGS --
+    const legXOffset = bodyWidth / 4;
+
     // Left Leg
-    this.mascotGraphics.roundRect(-legXOffset - legW/2, legTopY, legW, legH + (footY - legTopY), legW/2);
+    this.mascotGraphics.roundRect(-legXOffset - limbWidth/2, legTopY, limbWidth, limbHeight, limbWidth/2);
+    this.mascotGraphics.fill(color);
+
     // Right Leg
-    this.mascotGraphics.roundRect(legXOffset - legW/2, legTopY, legW, legH + (footY - legTopY), legW/2);
+    this.mascotGraphics.roundRect(legXOffset - limbWidth/2, legTopY, limbWidth, limbHeight, limbWidth/2);
     this.mascotGraphics.fill(color);
-    
-    // BODY (Manual Path for U-Shape)
-    // Top-Left (-bodyRad, bodyTopY)
-    // Top-Right (bodyRad, bodyTopY)
-    // Bottom-Right (bodyRad, bodyBottomY) -> Rounded
-    // Bottom-Left (-bodyRad, bodyBottomY) -> Rounded
-    
-    const cornerRad = 2 * u; // Radius for bottom corners
-    
-    this.mascotGraphics.beginPath();
-    this.mascotGraphics.moveTo(-bodyRad, bodyTopY);
-    this.mascotGraphics.lineTo(bodyRad, bodyTopY); // Top Edge
-    this.mascotGraphics.lineTo(bodyRad, bodyBottomY - cornerRad); // Right Edge
-    this.mascotGraphics.quadraticCurveTo(bodyRad, bodyBottomY, bodyRad - cornerRad, bodyBottomY); // Bottom Right Corner
-    this.mascotGraphics.lineTo(-bodyRad + cornerRad, bodyBottomY); // Bottom Edge
-    this.mascotGraphics.quadraticCurveTo(-bodyRad, bodyBottomY, -bodyRad, bodyBottomY - cornerRad); // Bottom Left Corner
-    this.mascotGraphics.lineTo(-bodyRad, bodyTopY); // Left Edge
+
+    // -- BODY -- (square top corners, rounded bottom corners)
+    const cornerRadius = u;
+
+    // Start at top-left corner (square)
+    this.mascotGraphics.moveTo(-bodyWidth/2, bodyTopY);
+    // Top edge
+    this.mascotGraphics.lineTo(bodyWidth/2, bodyTopY);
+    // Right edge down to corner
+    this.mascotGraphics.lineTo(bodyWidth/2, bodyTopY + bodyHeight - cornerRadius);
+    // Bottom-right rounded corner
+    this.mascotGraphics.arcTo(bodyWidth/2, bodyTopY + bodyHeight, bodyWidth/2 - cornerRadius, bodyTopY + bodyHeight, cornerRadius);
+    // Bottom edge
+    this.mascotGraphics.lineTo(-bodyWidth/2 + cornerRadius, bodyTopY + bodyHeight);
+    // Bottom-left rounded corner
+    this.mascotGraphics.arcTo(-bodyWidth/2, bodyTopY + bodyHeight, -bodyWidth/2, bodyTopY + bodyHeight - cornerRadius, cornerRadius);
+    // Left edge back to top
+    this.mascotGraphics.lineTo(-bodyWidth/2, bodyTopY);
     this.mascotGraphics.fill(color);
-    
-    // HEAD
-    // Perfect Semicircle.
-    this.mascotGraphics.beginPath();
-    this.mascotGraphics.arc(0, headBaseY, bodyRad, Math.PI, 0); // PI to 0 draws top arc
-    this.mascotGraphics.lineTo(-bodyRad, headBaseY); // Close loop
+
+    // -- HEAD --
+    this.mascotGraphics.arc(0, headBaseY, headRadius, Math.PI, 0);
+    this.mascotGraphics.lineTo(-headRadius, headBaseY);
     this.mascotGraphics.fill(color);
-    
-    // EYES
-    // White circles.
-    const eyeY = headBaseY - bodyRad * 0.6;
-    const eyeX = bodyRad * 0.45; // Wide set
-    const eyeRad = 0.8 * u;
-    
-    this.mascotGraphics.circle(-eyeX, eyeY, eyeRad);
-    this.mascotGraphics.circle(eyeX, eyeY, eyeRad);
+
+    // -- EYES --
+    const eyeY = headBaseY - headRadius * 0.6;
+    const eyeX = headRadius * 0.45;
+
+    // Left Eye
+    this.mascotGraphics.circle(-eyeX, eyeY, eyeRadius);
     this.mascotGraphics.fill(0xFFFFFF);
-    
-    // ANTENNAS
-    // Lines from top of head.
-    const antLen = 3 * u;
-    const antBaseY = headBaseY - bodyRad * 0.85; // Near top
-    const antBaseX = bodyRad * 0.4; 
-    const antAngle = 0.5; // Radians
-    
-    // Left
+
+    // Right Eye
+    this.mascotGraphics.circle(eyeX, eyeY, eyeRadius);
+    this.mascotGraphics.fill(0xFFFFFF);
+
+    // -- ANTENNAS --
+    const antBaseY = headBaseY - headRadius * 0.85;
+    const antBaseX = headRadius * 0.4;
+    const antAngle = 30 * (Math.PI / 180);
+
     this.mascotGraphics.moveTo(-antBaseX, antBaseY);
-    this.mascotGraphics.lineTo(-antBaseX - Math.sin(antAngle)*antLen, antBaseY - Math.cos(antAngle)*antLen);
-    this.mascotGraphics.stroke({ width: 0.8 * u, color: color, cap: 'round' });
-    
-    // Right
+    this.mascotGraphics.lineTo(
+        -antBaseX - Math.sin(antAngle) * antennaLength,
+        antBaseY - Math.cos(antAngle) * antennaLength
+    );
     this.mascotGraphics.moveTo(antBaseX, antBaseY);
-    this.mascotGraphics.lineTo(antBaseX + Math.sin(antAngle)*antLen, antBaseY - Math.cos(antAngle)*antLen);
-    this.mascotGraphics.stroke({ width: 0.8 * u, color: color, cap: 'round' });
-    
-    // ARMS
-    // Floating pills.
-    const armX = bodyRad + armW/2 + 0.5*u;
-    const shoulderY = bodyTopY + 1*u;
-    
-    this.mascotGraphics.roundRect(-armX - armW/2, shoulderY, armW, armH, armW/2);
-    this.mascotGraphics.roundRect(armX - armW/2, shoulderY, armW, armH, armW/2);
+    this.mascotGraphics.lineTo(
+        antBaseX + Math.sin(antAngle) * antennaLength,
+        antBaseY - Math.cos(antAngle) * antennaLength
+    );
+    this.mascotGraphics.stroke({ width: 0.6 * u, color: color, cap: 'round' });
+
+    // -- ARMS --
+    const armXOffset = bodyWidth/2 + limbWidth/2 + 0.2*u;
+    const armY = bodyTopY + u;
+
+    // Left Arm
+    this.mascotGraphics.roundRect(-armXOffset - limbWidth/2, armY, limbWidth, limbHeight, limbWidth/2);
     this.mascotGraphics.fill(color);
-  }
 
-  update(delta) {
-    this.animationTimer += delta;
-    
-    if (!this.isGrounded) {
-      this.state = 'jumping'; 
-    } else {
-      this.state = 'running';
-    }
-
-    if (this.state === 'jumping') {
-      this.rotation = -0.3; 
-    } else if (this.state === 'falling') {
-      this.rotation = 0.1; 
-    } else {
-      this.rotation = 0;
-    }
-
-    this.container.rotation = this.rotation;
-    this.container.y = this.y;
-    this.draw();
+    // Right Arm
+    this.mascotGraphics.roundRect(armXOffset - limbWidth/2, armY, limbWidth, limbHeight, limbWidth/2);
+    this.mascotGraphics.fill(color);
   }
 
   jump(force) {
@@ -206,11 +288,13 @@ class Player {
     this.jumpCount++;
 
     if (wasDoubleJump && this.onDoubleJump) {
+
       this.onDoubleJump(this.x, this.y + CONFIG.PLAYER_SIZE / 2);
     } else if (this.onJump) {
       this.onJump(this.x, this.y + CONFIG.PLAYER_SIZE / 2);
     }
   }
+
 
   canJump() {
     return this.jumpCount < CONFIG.MAX_JUMPS;
@@ -218,11 +302,14 @@ class Player {
 
   land() {
     const wasAirborne = !this.isGrounded;
+    const isHardLanding = this.velocityY > 2.0;
+
     this.isGrounded = true;
     this.jumpCount = 0;
     this.velocityY = 0;
+    this.rotation = 0;
 
-    if (wasAirborne && this.onLand) {
+    if (wasAirborne && isHardLanding && this.onLand) {
       this.onLand(this.x, this.y + CONFIG.PLAYER_SIZE / 2);
     }
   }
@@ -230,9 +317,10 @@ class Player {
   setPosition(x, y) {
     this.x = x;
     this.y = y;
-    this.groundY = y + CONFIG.PLAYER_SIZE / 2; 
     this.container.x = x;
     this.container.y = y;
+    this.groundY = y + CONFIG.PLAYER_SIZE / 2;
+    this.globalGroundY = this.groundY; // Update ground reference
   }
 
   getBounds() {
@@ -245,3 +333,4 @@ class Player {
     };
   }
 }
+
